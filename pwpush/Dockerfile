@@ -1,4 +1,4 @@
-FROM pglombardo/pwpush:1.69.4
+FROM pglombardo/pwpush:2.19.2
 
 USER root
 
