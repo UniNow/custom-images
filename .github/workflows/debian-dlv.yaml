@@ -1,0 +1,74 @@
+name: Build debian-dlv
+
+# diff.yaml only builds `<dir>/Dockerfile` into `ghcr.io/uninow/<dir>`, so
+# distroless-dlv/Dockerfile.debian (published as debian-dlv) needs its own workflow.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/debian-dlv.yaml"
+      - "distroless-dlv/Dockerfile.debian"
+      - "distroless-dlv/entrypoint.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/debian-dlv.yaml"
+      - "distroless-dlv/Dockerfile.debian"
+      - "distroless-dlv/entrypoint.sh"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    name: Build debian-dlv image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Retrieve version
+        id: version
+        run: |
+          dlv_version=$(grep -oP '^ENV DLV_VERSION=\K.*' distroless-dlv/Dockerfile.debian)
+          if [ -z "$dlv_version" ]; then
+            echo "::error::No DLV_VERSION in distroless-dlv/Dockerfile.debian"
+            exit 1
+          fi
+          echo "version=$dlv_version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/uninow/debian-dlv
+          tags: |
+            ${{ steps.version.outputs.version }}
+            latest
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: distroless-dlv
+          file: distroless-dlv/Dockerfile.debian
+          push: ${{ github.event_name == 'push' }}
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
