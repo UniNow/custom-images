@@ -23,6 +23,12 @@ The patch contains:
   the constraint then fails. That stalls the rollout indefinitely: the new pods never start, so the old ones
   keep serving and keep producing NULLs. Only the postgres variant is patched; the resulting schema matches
   upstream, and namespaces that already applied the migration skip it by version.
+- `resource` per OIDC provider: an optional [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) resource
+  indicator. If set, it is sent as the `resource` parameter in the authorization request and in the
+  authorization code exchange, so the provider issues an access token whose audience includes that
+  resource. campus365 needs it for Hochschule Fulda, whose Shibboleth OP only sets the audience of the
+  resource server at login (a `resource` sent later on the refresh grant is ignored, an audience set at
+  login survives every refresh). An image without this change rejects a config that contains the key.
 - Tests, snapshots and an e2e spec for the above, so the patch can be rebased with its tests.
 
 ## Usage
@@ -48,7 +54,7 @@ Merging a bump only builds the image. Rolling it out is a separate step in campu
 ## How to rebase the patch
 
 The patch is maintained as a branch in the fork [UniNow/kratos](https://github.com/UniNow/kratos)
-(currently `uninow-v26.2.0`, seven commits on top of the tag `v26.2.0`).
+(currently `uninow-v26.2.0`, eight commits on top of the tag `v26.2.0`).
 
 1. In the fork, create a branch from the new release tag and cherry-pick the commits of the previous
    patch branch (or rebase the branch with `git rebase --onto vNEW vOLD`). Resolve conflicts, run
